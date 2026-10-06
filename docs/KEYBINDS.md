@@ -15,7 +15,7 @@ writes with a `.bak`, and an autosave two seconds after the last change.
 
 ```
 schema   = 1
-Settings = {enabled, closestRange, holdWhileMuted}
+Settings = {enabled, closestRange, holdWhileMuted, checkForUpdates}
 Binds = {
     {
         name    = 'Nos',

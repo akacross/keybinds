@@ -32,7 +32,7 @@ Needs MoonLoader 026 and SAMPFUNCS.
 | Command | Does |
 |---|---|
 | `/keybinds` | Opens the editor |
-| `/keybinds update` | Checks for a newer release and installs it |
+| `/keybinds update` | Checks for a newer release and installs it (you asked, so it does) |
 | `/keybinds log` | Logging level and areas for this mod |
 | `/keybinds version` | Prints the running version |
 | `/crossbinds` | Replaces your binds with the author's personal set |
@@ -93,8 +93,8 @@ more mute time (Interface tab).
 
 - **Game Controls** - the game's own key bindings, editable without the pause
   menu and saved to `gta_sa.set`.
-- **Interface** - UI scale, the closest-player range, the mute hold and an
-  optional hotkey that opens the editor.
+- **Interface** - UI scale, the closest-player range, the mute hold, the
+  update check and an optional hotkey that opens the editor.
 
 ## Configs are data, not code
 
@@ -115,10 +115,20 @@ file in place, or resets it and keeps the old one as
 
 ## Updates and self-heal
 
-`/keybinds update` installs a newer release with every library it needs,
-checked against the release manifest. A missing `lib/` file is repaired at
-startup, not fatal: the entry refetches whatever is absent from this repo,
-validates it and reloads.
+Nothing updates without you. At startup keybinds checks for a newer release
+(switch that off on the Interface tab) and only **offers** it: a chat line, a
+toast and an **Install now / Not now** banner in the editor. **Check now** on
+the Interface tab does the same on demand.
+
+A release is installed only when you press **Install now** or type
+`/keybinds update`. It brings the new entry and every library it needs, each
+checked against the release manifest's SHA-256, and the running install stays
+in place if anything fails.
+
+A missing `lib/` file is repaired at startup, not fatal: the entry refetches
+whatever is absent, validates it and reloads. Repairs come from the tag of the
+version you are running, so they restore that version's files and never pull
+in a newer one.
 
 ## License
 

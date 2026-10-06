@@ -1,6 +1,6 @@
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.0")
+script_version("0.2.1")
 script_authors("akacross")
 script_url("https://akacross.net/")
 
@@ -33,6 +33,12 @@ local shortName     = "kb"
 local terminating = false
 
 local changeLog = {
+    ['0.2.1'] = {
+        "Changed: Nothing updates without you. The startup check only offers a newer version (Install now / Not now in the editor, or /keybinds update), and can be switched off on the Interface tab.",
+        "Changed: Repairing a missing file restores this release's copy (pinned to its tag), never a newer one from the main branch.",
+        "Fixed: Keyboard rebinds on the Hotkey tab were lost on the next frame.",
+        "Fixed: The update check no longer leaves update.txt files in the config folder.",
+    },
     ['0.2.0'] = {
         "Security: Binds can no longer run Lua. A keybinds file is plain data - send to server, chat input, reconnect or reload scripts - and every field is validated on load, so a shared config cannot execute code.",
         "Changed: Binds live in config/keybinds/binds.json with a new layout. The 0.1.x keybinds.json is not read; set binds up again or use /crossbinds.",
@@ -133,7 +139,12 @@ local DEPENDENCIES = {
 
 -- Self-heal list: the files this mod ships, fetched by deps when absent. Not
 -- DEPENDENCIES, whose order is the require sequence (see driving.lua).
-local LIB_URL = 'https://gitlab.com/akacross/keybinds/-/raw/main/lib/'
+--
+-- Pinned to THIS release's tag, not main. A repair restores the bytes the
+-- installed version shipped; fetching a missing file from main would install
+-- newer code nobody asked for, which is an update - and keybinds only updates
+-- when the player says so (see Updater).
+local LIB_URL = 'https://gitlab.com/akacross/keybinds/-/raw/v' .. scriptVersion .. '/lib/'
 local OWN_FILES = {
     'akacross/badges.lua', 'akacross/carbJsonConfig.lua', 'akacross/claims.lua', 'akacross/colors.lua',
     'akacross/config.lua', 'akacross/controls.lua', 'akacross/controls_ui.lua', 'akacross/cursor.lua',
@@ -209,8 +220,7 @@ local modules, depReport, repairing = deps.prepare{
     label        = shortName:upper(),
     mod          = 'keybinds',
     version      = scriptVersion,
-    manifestUrls = {
-        'https://gitlab.com/akacross/keybinds/-/raw/main/lib/keybinds/manifest.lua',
+    manifestUrls = {   -- this version's manifest only; deps rejects any other version
         'https://gitlab.com/akacross/keybinds/-/raw/v' .. scriptVersion .. '/lib/keybinds/manifest.lua',
     },
     files        = OWN_FILES,
@@ -286,7 +296,7 @@ local TITLEBAR_FILL = imgui.ImVec4(0x1A / 255, 0x20 / 255, 0x29 / 255, 1.0)
 
     binds.json
         schema   = 1
-        Settings = {enabled, closestRange, holdWhileMuted}
+        Settings = {enabled, closestRange, holdWhileMuted, checkForUpdates}
         Binds = {
             {
                 name    = 'Nos',
@@ -352,6 +362,7 @@ local Keybinds = {
         enabled = true,
         closestRange = 5.0,      -- metres, for the closestPlayer* placeholders
         holdWhileMuted = true,   -- skip binds that chat while akacross.rp says muted
+        checkForUpdates = true,  -- look for a newer release at startup and OFFER it
     },
     Binds = {
         newBind("Nos", {VK_NUMPAD5}, {'KeyPressed'}, {car = true}, {line('server', '/nos')}),
@@ -432,6 +443,7 @@ local SETTINGS_FIELDS = {
     {key = 'enabled', kind = 'boolean', default = true},
     {key = 'closestRange', kind = 'number', default = 5.0, min = 1.0, max = 30.0},
     {key = 'holdWhileMuted', kind = 'boolean', default = true},
+    {key = 'checkForUpdates', kind = 'boolean', default = true},
 }
 
 local LINE_FIELDS = {
@@ -1606,6 +1618,11 @@ local function renderBindDetail(height)
     imgui.EndChild()
 end
 
+-- Set in the Updater section; the Interface tab and the window read them.
+local updater
+local updateOffer = nil         -- a newer version found by a check, until accepted or dismissed
+local installWhenFound = false  -- set only by a typed /keybinds update (see Updater)
+
 -- ---------------------------------------------------------------------------
 -- Editor: interface tab
 -- ---------------------------------------------------------------------------
@@ -1636,6 +1653,16 @@ local function renderInterface()
         imgui.SameLine()
         styleM.badge(('muted %ds'):format(math.ceil(rpM.muteRemaining())))
     end
+
+    styleM.section('Updates')
+    checkboxField('Check for updates at startup', Keybinds.Settings, 'checkForUpdates',
+        'Only checks and offers. Nothing is installed until you press Install now or type /keybinds update.')
+    imgui.SameLine()
+    if imgui.SmallButton('Check now##kbUpdate') then
+        installWhenFound = false
+        updater:check(true)
+    end
+    imguiF.CustomTooltip('Looks for a newer release and offers it here. Installs nothing by itself.')
 
     keybindsM.render(Interface, MENU_KEY_ROWS)
 end
@@ -1723,6 +1750,18 @@ windows:add(('Keybinds v%s'):format(scriptVersion), {
     end,
     draw = function()
         styleM.card(CARD)
+        if updateOffer then
+            imgui.TextColored(imgui.ImVec4(ACCENT[1], ACCENT[2], ACCENT[3], 1.0),
+                'Keybinds %s is available.', updateOffer)
+            imgui.SameLine()
+            if imgui.SmallButton(icon('PLAY', 'Install now') .. '##kbUpdate') then
+                updateOffer = nil
+                updater:install()
+            end
+            imguiF.CustomTooltip('Downloads the release and every library it needs, checks each file, then reloads.')
+            imgui.SameLine()
+            if imgui.SmallButton('Not now##kbUpdate') then updateOffer = nil end
+        end
         local previousTab = mainTab
         mainTab = styleM.tabs(mainTabs, mainTab)
         if mainTab ~= previousTab then
@@ -1799,9 +1838,17 @@ notification.AttachCursor(cursorM, scriptName)
 -- ---------------------------------------------------------------------------
 -- Updater
 -- ---------------------------------------------------------------------------
+--[[
+    NOTHING INSTALLS WITHOUT THE PLAYER ASKING.
+
+    The startup check (Settings.checkForUpdates) and Interface > Check now only
+    OFFER a newer version: a chat line, a toast and the Install now / Not now
+    banner in the editor. Installing takes one of two explicit acts - the
+    banner's Install now, or typing /keybinds update. installWhenFound is set
+    by the second alone and cleared as soon as a check answers, so it can
+    never carry over into a later check the player did not type.
+]]
 local REPO_RAW = 'https://gitlab.com/akacross/keybinds/-/raw/main/'
-local installWhenFound = false
-local updater
 updater = updaterM.new{
     label       = 'Keybinds',
     scriptPath  = thisScriptRef.path,
@@ -1815,10 +1862,12 @@ updater = updaterM.new{
     say         = formattedAddChatMessage,
     onAvailable = function(remote)
         if installWhenFound then
-            updater:install()
+            installWhenFound = false
+            updater:install()   -- the player typed /keybinds update
         else
-            formattedAddChatMessage(('Version %s is available - /keybinds update installs it.'):format(remote))
-            toast(('Version %s is available.'):format(remote), 'info', 6.0)
+            updateOffer = remote
+            formattedAddChatMessage(('Version %s is available. Open /keybinds to install it, or type /keybinds update.'):format(remote))
+            toast(('Version %s is available - open /keybinds to install it.'):format(remote), 'info', 8.0)
         end
     end,
     onBegin = function() pcall(function() cfg:flush() end) end,
@@ -1884,6 +1933,7 @@ local function onCommand(params)
     if logArgs then log.reply(logArgs, '/keybinds log') return end
     if params:lower() == 'update' then
         if updater:pendingVersion() then
+            updateOffer = nil
             updater:install()
         else
             installWhenFound = true
@@ -1930,7 +1980,7 @@ function main()
     end
 
     buildMenuKeyPoller()
-    updater:check(false)
+    if Keybinds.Settings.checkForUpdates then updater:check(false) end
     log.info('ready - /keybinds, /keybinds update, /keybinds log, /crossbinds')
 
     local lastConfigPoll, lastAttach = 0, 0
