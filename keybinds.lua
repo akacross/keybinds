@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.2")
+script_version("0.2.3")
 script_authors("akacross")
 script_url("https://gitlab.com/akacross/keybinds")
 
@@ -164,7 +164,7 @@ local OWN_FILES = {
     'akacross/hotkeys.lua', 'akacross/imgui_funcs.lua', 'akacross/interface.lua', 'akacross/keybinds.lua',
     'akacross/log.lua', 'akacross/notifications.lua', 'akacross/player.lua', 'akacross/rp.lua',
     'akacross/scale.lua', 'akacross/style.lua', 'akacross/ui.lua', 'akacross/updater.lua',
-    'akacross/window.lua',
+    'akacross/window.lua', 'akacross/omp_browser.lua',
     'akacross/overlay_client.lua', 'akacross/overlay_host.lua', 'akacross/overlay_queue.lua',
     'akacross/overlay_painter.lua', 'akacross/overlay_toasts.lua', 'akacross/overlay_windows.lua',
     'akacross/app.lua',
@@ -515,6 +515,10 @@ end
 -- The in-game changelog (META-4), newest first: /keybinds version and the
 -- "updated to" notice read it. Player-facing lines only.
 local CHANGELOG = {
+    ["0.2.3"] = {
+        "Hidden while open.mp's in-game server browser (F9) is open, so nothing draws over it; it comes back when the browser closes.",
+        "Binds do not fire while the server browser is open (typing in its search box), as with the scoreboard.",
+    },
     ["0.2.2"] = {
         "A missing or damaged file is repaired from this version's own copy, never a newer one.",
         "Your menu key carries over to its new name, Menu.",
