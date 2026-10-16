@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.3")
+script_version("0.2.4")
 script_authors("akacross")
 script_url("https://gitlab.com/akacross/keybinds")
 
@@ -515,6 +515,9 @@ end
 -- The in-game changelog (META-4), newest first: /keybinds version and the
 -- "updated to" notice read it. Player-facing lines only.
 local CHANGELOG = {
+    ["0.2.4"] = {
+        "Hides under open.mp's in-game server browser (F9) again with open.mp launcher 1.7, whose updated client it did not recognise.",
+    },
     ["0.2.3"] = {
         "Hidden while open.mp's in-game server browser (F9) is open, so nothing draws over it; it comes back when the browser closes.",
         "Binds do not fire while the server browser is open (typing in its search box), as with the scoreboard.",
