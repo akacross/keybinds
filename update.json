@@ -1,10 +1,10 @@
 {
-    "version": "0.2.4",
-    "lastversion": "0.2.3",
+    "version": "0.2.5",
+    "lastversion": "0.2.4",
     "updatedBy": "akacross",
-    "date": "10/16/26",
-    "time": "06:56",
-    "timestamp": 1792148211,
+    "date": "10/26/26",
+    "time": "17:37",
+    "timestamp": 1793050662,
     "modules": {
         "entry": "keybinds.lua",
         "entrySha256": "97fb7d20c818a9de5a696b421b3abfd2999b152c3626125f2e4a88dd6ee043a8",
