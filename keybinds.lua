@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.4")
+script_version("0.2.5")
 script_authors("akacross")
 script_url("https://gitlab.com/akacross/keybinds")
 
@@ -10,23 +10,13 @@ script_url("https://gitlab.com/akacross/keybinds")
 do local ok, perf = pcall(require, 'akacross.perf'); if ok then perf.setup{env = getfenv(1)} end end
 
 --[[
-    keybinds - a bind is a chord plus an action, gated by conditions.
-
-    An action is a list of LINES run one after another, each with a wait after
-    it. A line sends chat, runs a /command, reconnects or reloads scripts -
-    nothing else, because a config is data and must never carry code (see
-    Configuration). Text expands {placeholders} at the moment the bind fires:
-    {closestPlayerId}, {targetedPlayerName}, {currentZone},
-    {random(a|b|c)}, {toggle(on|off)} and the rest of PLACEHOLDERS below. A
-    placeholder that cannot be resolved - nobody close enough, nobody aimed at -
-    holds the whole bind rather than sending a half-filled line. That is
-    sputnik's rule, and it is the right one: "/frisk " with no id is worse than
-    nothing.
-
-    Everything else is the shared runtime, the same way driving and wanted use
-    it: deps (self-heal and release sync), the window registry, the cursor
-    manager, the logger, the font atlas, notifications, the updater, and
-    akacross.keybinds / akacross.hotkeys for the chord editor and the poller.
+    keybinds - a bind is a chord plus an action, gated by conditions. An action
+    is a list of lines run in order, each with a wait after it: send chat, run
+    a /command, reconnect or reload scripts (a config never carries code). Text
+    expands {placeholders} when the bind fires ({closestPlayerId},
+    {targetedPlayerName}, {currentZone}, {random(a|b|c)}, {toggle(on|off)} and
+    the rest of PLACEHOLDERS); one that can't be resolved holds the whole bind
+    ("/frisk " with no id is worse than nothing).
 ]]
 
 local thisScriptRef = thisScript()
@@ -39,84 +29,6 @@ local RELEASE_REF   = 'v' .. scriptVersion                   -- this release's t
 
 -- Exit gate: the OnFrame draw stops before D3D teardown (docs/CRASH_ANALYSIS.md).
 local terminating = false
-
-local changeLog = {
-    ['0.2.2'] = {
-        "Changed: Startup runs the shared bootstrap every akacross mod now carries, byte for byte, so a repair behaves the same in each of them.",
-        "Changed: The config schema (versions, upgrades, the backups a reset keeps) is now the shared one every akacross mod uses; your binds.json and interface.json load as before.",
-    },
-    ['0.2.1'] = {
-        "Changed: Nothing updates without you. The startup check only offers a newer version (Install now / Not now in the editor, or /keybinds update), and can be switched off on the Interface tab.",
-        "Changed: Repairing a missing file restores this release's copy (pinned to its tag), never a newer one from the main branch.",
-        "Fixed: Keyboard rebinds on the Hotkey tab were lost on the next frame.",
-        "Fixed: The update check no longer leaves update.txt files in the config folder.",
-    },
-    ['0.2.0'] = {
-        "Security: Binds can no longer run Lua. A keybinds file is plain data - send to server, chat input, reconnect or reload scripts - and every field is validated on load, so a shared config cannot execute code.",
-        "Changed: Binds live in config/keybinds/binds.json with a new layout. The 0.1.x keybinds.json is not read; set binds up again or use /crossbinds.",
-        "Added: Config schema. Every field of binds.json and interface.json is declared with its type, default and limits, and each file records its layout version so later releases can upgrade it step by step or reset it, keeping the old file as <name>.schema<N>.json.",
-        "Added: Placeholders in lines - closest/targeted player id, name and injured state, your id, name and badge, zone, vehicle, health, armour, time, {random(a|b)}, {toggle(on|off)} and {newline:ms}. A bind whose placeholder cannot be resolved is held instead of sending a half-filled line.",
-        "Added: Line actions with a wait after each line, a placeholder palette, Preview and Run now.",
-        "Added: LEO badge and driver-seat conditions, and an option to hold chat binds while muted.",
-        "Added: Game Controls tab (the game's own key bindings), Interface tab (UI scale, behaviour, menu hotkey).",
-        "Added: Duplicate, reorder and chord-conflict warnings in the editor.",
-        "Added: /keybinds update and /keybinds log.",
-        "Improved: Runs on the shared akacross runtime: self-repairing install, window registry, cursor manager, logger, scalable fonts, notifications and the updater.",
-        "Added: Per-bind enable control and vehicle-specific requirements.",
-        "Fixed: Stop ImGui rendering before script termination and flush pending config changes.",
-    },
-    ['0.1.10'] = {
-        "Added: Keybinds Editor Redesign. (Thanks to P-Greggy)",
-    },
-    ['0.1.09'] = {
-        "Fixed: When the script was reloaded or user reconnected, the keybinds were not being loaded correctly.",
-        "Improved: Simplified the defaults keybinds, faction binds are removed. (/crossbinds can import my own personal binds.)",
-    },
-    ['0.1.08'] = {
-        "Added: Update Features.",
-        "Improved: Refactored the condition check to avoid using an `else` block by using `goto` for a `continue`-like approach.",
-        "Improved: Simplified the toggle state handling by directly toggling the state and setting it to `nil` if `bind.toggle` is not true.",
-        "Improved: Removed unnecessary check for `#keybinds == 0` and always displayed the 'Add Keybind' button.",
-    },
-    ['0.1.07'] = {
-        "Improved: Simplified the toggle state initialization using the `or` operator.",
-        "Improved: Reduced the code to a single `executeAction` call by determining the state before the call.",
-        "Improved: Organized and labeled variable declarations for better readability.",
-        "Improved: Added functionality to display wait time input next to action type and remove line buttons, starting from the first line.",
-    },
-    ['0.1.06'] = {
-        "Improved: Enhanced the ensureDefaults function to detect and remove blank tables.",
-        "Fixed: The editor now closes properly when changing keybinds if the keybind is not set.",
-        "Fixed: Added a nil check when opening the /keybinds menu to prevent system crashes.",
-        "Fixed: Resolved an issue where backspacing in the key textbox field would erase the entire input field.",
-        "Improved: The key input field now defaults to 0 if the input is erased, preventing the field from disappearing.",
-        "Improved: Added functionality to display wait time input next to action type and remove line buttons, starting from the second line.",
-        "Improved: The executeAction function now handles actions within a single Lua thread for better efficiency.",
-        "Improved: The keybinds condition now passes if both 'onFoot' and 'car' requirements are false.",
-    },
-    ['0.1.05'] = {
-        "Fixed: Issue with keybinds not triggering in certain game states.",
-        "Added: Basic error logging for debugging purposes.",
-        "Improved: Code structure and readability.",
-    },
-    ['0.1.04'] = {
-        "Added: Support for multiple key combinations.",
-        "Improved: Performance optimizations for keybind checking.",
-    },
-    ['0.1.03'] = {
-        "Added: Basic UI for keybind configuration.",
-        "Fixed: Script crashing when loading invalid keybind configurations.",
-        "Improved: Error handling for file operations.",
-    },
-    ['0.1.02'] = {
-        "Added: Ability to save and load keybind configurations.",
-        "Fixed: Issues with key detection in certain game scenarios.",
-        "Improved: Code comments for better maintainability.",
-    },
-    ['0.1.01'] = {
-        "Initial Release.",
-    }
-}
 
 -- ---------------------------------------------------------------------------
 -- Dependencies
@@ -153,123 +65,107 @@ local DEPENDENCIES = {
     {name = 'akacross.update_ui',      var = 'updateUiM'},
 }
 
--- Self-heal list: every file of the release closure that is ours to serve,
--- fetched by deps when absent (lib/akacross/test/entry_check.lua checks it is
--- complete). Not DEPENDENCIES, whose order is the require sequence.
-local OWN_FILES = {
-    'akacross/badges.lua', 'akacross/carbJsonConfig.lua', 'akacross/claims.lua', 'akacross/colors.lua',
-    'akacross/config.lua', 'akacross/controls.lua', 'akacross/controls_ui.lua', 'akacross/cursor.lua',
-    'akacross/deps.lua', 'akacross/draw.lua', 'akacross/draw_imgui.lua', 'akacross/font_atlas.lua',
-    'akacross/fonts.lua', 'akacross/functions.lua', 'akacross/hash.lua', 'akacross/render.lua',
-    'akacross/hotkeys.lua', 'akacross/imgui_funcs.lua', 'akacross/interface.lua', 'akacross/keybinds.lua',
-    'akacross/log.lua', 'akacross/notifications.lua', 'akacross/player.lua', 'akacross/rp.lua',
-    'akacross/scale.lua', 'akacross/style.lua', 'akacross/ui.lua', 'akacross/updater.lua',
-    'akacross/window.lua', 'akacross/omp_browser.lua',
-    'akacross/overlay_client.lua', 'akacross/overlay_host.lua', 'akacross/overlay_queue.lua',
-    'akacross/overlay_painter.lua', 'akacross/overlay_toasts.lua', 'akacross/overlay_windows.lua',
-    'akacross/app.lua',
-    'akacross/update_ui.lua',
-    'akacross/commands.lua',
-    'akacross/perf.lua', 'akacross/perf_host.lua',   -- /perf, every mod at once
-    'keybinds/lines.lua',
-}
-
 -- ---------------------------------------------------------------------------
 -- Bootstrap (BOOT-2/3): the same bytes in every mod - only the identity locals
--- (MOD_ID, REPO_URL, RELEASE_REF), DEPENDENCIES and OWN_FILES above it differ.
+-- (MOD_ID, REPO_URL, RELEASE_REF) and DEPENDENCIES above it differ. All it can
+-- leave to the shared runtime is deps.boot (sync this release's manifest,
+-- repair, load); what stays here fetches lib/akacross/deps.lua itself when it
+-- is missing or too old to boot. Natives only: it repairs what it would import.
 -- lib/akacross/test/entry_check.lua fails any entry whose copy has drifted.
 -- ---------------------------------------------------------------------------
-
--- Pinned to THIS release's tag, never a branch. A repair restores the bytes the
--- installed version shipped; fetching a missing file from main would install
--- newer code nobody asked for, which is an update - and updates are offered,
--- never pushed.
-local LIB_URL = REPO_URL .. '/-/raw/' .. RELEASE_REF .. '/lib/'
-
--- Stage zero: fetch deps.lua itself when it is the file that is missing or too
--- old to run deps.prepare. Natives only - it repairs the thing it would import.
 local function bootstrapDeps()
-    if type(lua_thread) ~= 'table' or type(downloadUrlToFile) ~= 'function' then
-        return false
-    end
-    local path = getWorkingDirectory() .. '\\lib\\akacross\\deps.lua'
-    local probe = io.open(path, 'rb')
-    local text = probe and probe:read('*a') or ''
-    if probe then probe:close() end
-    if text:find('function deps.prepare', 1, true) then return false end
-    if #text > 0 then
-        -- an old copy is replaced at most once per version: a tag still
-        -- serving it must not be refetched every launch
-        local markerDir = getWorkingDirectory() .. '\\config\\' .. MOD_ID
-        local mf = io.open(markerDir .. '\\.depsboot', 'rb')
-        local seen = mf and mf:read('*a')
-        if mf then mf:close() end
-        if seen == scriptVersion then return false end
-        createDirectory(markerDir)
-        mf = io.open(markerDir .. '\\.depsboot', 'wb')
-        if mf then mf:write(scriptVersion); mf:close() end
-    end
+    if type(lua_thread) ~= 'table' or type(downloadUrlToFile) ~= 'function' then return false end
+    local wd = getWorkingDirectory()
+    local path = wd .. '\\lib\\akacross\\deps.lua'
+    local f = io.open(path, 'rb')
+    local text = f and f:read('*a') or ''
+    if f then f:close() end
+    if text:find('function deps.boot', 1, true) then return false end
 
-    print('[' .. shortName:upper() .. '] lib/akacross/deps.lua is ' .. (#text > 0 and 'too old' or 'missing') .. ' - fetching it, then repairing the rest')
-    createDirectory(getWorkingDirectory() .. '\\lib')
-    createDirectory(getWorkingDirectory() .. '\\lib\\akacross')
-    local staging = path .. '.new'
-    os.remove(staging)
-    downloadUrlToFile(LIB_URL .. 'akacross/deps.lua', staging, function(_, status)
-        if status == 6 then
+    -- this release's manifest, for THIS version only: it names deps.lua's URL
+    -- (the shared runtime's tag the release was built with)
+    local function manifestAt(file)
+        local h = io.open(file, 'rb')
+        local chunk = h and loadstring(h:read('*a') or '')
+        if h then h:close() end
+        if not chunk then return nil end
+        local ok, m = pcall(setfenv(chunk, {}))
+        return ok and type(m) == 'table' and m.version == scriptVersion and type(m.files) == 'table' and m or nil
+    end
+    -- download, prove it, install, reload
+    local function fetch(url, target, proven)
+        local staging = target .. '.new'
+        createDirectory(target:match('^(.*)\\'))
+        os.remove(staging)
+        downloadUrlToFile(url, staging, function(_, status)
+            if status ~= 6 then return end
             lua_thread.create(function()
                 wait(750)   -- status 6 fires before the handle closes
-                if not loadfile(staging) then os.remove(staging) return end
-                os.remove(path)
-                if not os.rename(staging, path) then
+                if not proven(staging) then os.remove(staging) return end
+                os.remove(target)
+                if not os.rename(staging, target) then
                     -- Wine/Windows: rename fails while any handle is open
                     local src = io.open(staging, 'rb')
-                    local dst = src and io.open(path, 'wb')
+                    local dst = src and io.open(target, 'wb')
                     if dst then dst:write(src:read('*a')); dst:close() end
                     if src then src:close() end
                     os.remove(staging)
                 end
                 thisScriptRef:reload()
             end)
-        end
-    end)
+        end)
+    end
+
+    local say = '[' .. shortName:upper() .. '] lib/akacross/deps.lua is ' .. (#text > 0 and 'too old' or 'missing')
+    local manifestPath = wd .. '\\lib\\' .. MOD_ID .. '\\manifest.lua'
+    local m = manifestAt(manifestPath)
+    if not m then
+        print(say .. " - fetching this release's manifest to find it")
+        fetch(REPO_URL .. '/-/raw/' .. RELEASE_REF .. '/lib/' .. MOD_ID .. '/manifest.lua', manifestPath, manifestAt)
+        return true
+    end
+    local spec = m.files['akacross/deps.lua']
+    local url = type(spec) == 'table' and type(spec.url) == 'string' and spec.url:find('^https://') and spec.url
+    if not url then return false end
+    if #text > 0 then
+        -- an old copy is replaced at most once per version: a tag still
+        -- serving it must not be refetched every launch
+        local marker = wd .. '\\config\\' .. MOD_ID .. '\\.depsboot'
+        local mf = io.open(marker, 'rb')
+        local seen = mf and mf:read('*a')
+        if mf then mf:close() end
+        if seen == scriptVersion then return false end
+        createDirectory(wd .. '\\config\\' .. MOD_ID)
+        mf = io.open(marker, 'wb')
+        if mf then mf:write(scriptVersion); mf:close() end
+    end
+    print(say .. ' - fetching it, then repairing the rest')
+    fetch(url, path, function(file) return loadfile(file) ~= nil end)
     return true
 end
-
 if bootstrapDeps() then
     function main() wait(-1) end
     return
 end
 
--- Everything after stage zero is deps.prepare: sync against this release's
--- manifest (fetched once when absent), self-heal missing files, then load
--- DEPENDENCIES in order. `repairing` means a download is under way and the
--- script reloads when it lands, so this instance parks.
+-- deps.boot: sync against this release's manifest (fetched once when absent),
+-- repair what is missing, then load DEPENDENCIES in order. `repairing` means a
+-- download is under way and the script reloads when it lands, so this
+-- instance parks; a failed load has printed what is missing and installed a
+-- main() that repeats it in chat - a module cannot end the chunk that called it.
 local okDeps, deps = pcall(require, 'akacross.deps')
-if not (okDeps and type(deps) == 'table' and deps.prepare) then
+if not (okDeps and type(deps) == 'table' and deps.boot) then
     print('[' .. shortName:upper() .. '] cannot start - lib/akacross/deps.lua is unavailable')
     return
 end
-local modules, depReport, repairing = deps.prepare{
-    label        = shortName:upper(),
-    mod          = MOD_ID,
-    version      = scriptVersion,
-    manifestUrls = {   -- this version's manifest only; deps rejects any other version
-        LIB_URL .. MOD_ID .. '/manifest.lua',
-    },
-    files        = OWN_FILES,
-    baseUrl      = LIB_URL,
-    markerDir    = getWorkingDirectory() .. '\\config\\' .. MOD_ID,
-    reinstallUrl = REPO_URL .. '/-/releases',
-    reload       = function() thisScriptRef:reload() end,
-    dependencies = DEPENDENCIES,
+local modules, depReport, repairing = deps.boot{
+    mod = MOD_ID, repo = REPO_URL, ref = RELEASE_REF, version = scriptVersion,
+    label = shortName:upper(), script = thisScriptRef, dependencies = DEPENDENCIES,
 }
 if repairing then
     function main() wait(-1) end
     return
 end
--- deps.load has already printed what is missing and installed a main() that
--- repeats it in chat; a module cannot abort the chunk that required it.
 if not depReport.ok then return end
 
 local ffi          = modules.ffi
@@ -312,7 +208,7 @@ local u8 = encoding.UTF8
 local new, str, sizeof = imgui.new, ffi.string, ffi.sizeof
 local workingDir = getWorkingDirectory()
 
--- Red pair from 0.1.10; the title bar fill is the shared #1A2029 (akacross.app).
+-- Red pair; the title bar fill is the shared #1A2029 (akacross.app).
 local ACCENT = {0.88, 0.25, 0.26}
 local ACCENT_DIM = {0.42, 0.14, 0.16}
 
@@ -320,18 +216,11 @@ local ACCENT_DIM = {0.42, 0.14, 0.16}
 -- Configuration
 -- ---------------------------------------------------------------------------
 --[[
-    config/keybinds/ - DATA ONLY, and that is the security model.
-
-    0.1.x stored each action as Lua source and ran it with loadstring, so a
-    keybinds file someone handed you could do anything the game process can:
-    delete files, download and run more code, send your password. A config is
-    the kind of file people share, so it must not be able to carry code.
-
-    Now an action is a list of LINES, each one of a closed set of ACTIONS, and
-    every file is rebuilt from the SCHEMA below on load: anything that is not
-    one of the declared shapes is dropped, not interpreted. The worst a hostile
-    file can do is press keys you could press yourself - send chat, run a
-    /command, reconnect, reload scripts - when you press its chord.
+    config/keybinds/ holds data only: that is the security model. An action is a
+    list of LINES from a closed set of ACTIONS, and every file is rebuilt from
+    the SCHEMA below on load, so an unknown shape is dropped, never interpreted.
+    A shared file can at worst send chat, run a /command, reconnect or reload
+    scripts when you press its chord.
 
     binds.json
         schema   = 1
@@ -353,10 +242,6 @@ local ACCENT_DIM = {0.42, 0.14, 0.16}
 
     interface.json
         schema = 2, uiScale, position, Menu = {Toggle, Keys, Types}
-        (layout 1 called the bind MenuKey; migrated to Menu, every mod's name)
-
-    The 0.1.x keybinds.json is not read or converted: it is a different file
-    and the shape is not compatible on purpose.
 ]]
 local ACTIONS = {'server', 'input', 'reconnect', 'reload'}
 local ACTION_SET = {server = true, input = true, reconnect = true, reload = true}
@@ -437,19 +322,11 @@ local menuSet
 -- ---------------------------------------------------------------------------
 -- Schema: field specs (the engine is akacross.config's - see its SCHEMA)
 -- ---------------------------------------------------------------------------
---[[
-    Every field binds.json may hold, as data. akacross.config rebuilds the file
-    from these specs on load: nothing in it is kept by reference, unknown
-    fields are dropped, and a value of the wrong type or out of range becomes
-    the field's default (or is clamped). Adding a setting is one row here.
-
-    Each file carries `schema`, the layout version it was written at (BINDS_
-    SCHEMA, INTERFACE_SCHEMA). TO CHANGE A LAYOUT: bump it, then either add
-    `migrations[old] = function(t) ... end` at the registration below (the
-    table as loaded, before the specs run, so read the OLD field names) or
-    raise `wipeBelow` to discard older files - a wiped file is kept as
-    <name>.schema<N>.json and the player is told once.
-]]
+-- Every field binds.json may hold. akacross.config rebuilds the file from these
+-- specs on load: unknown fields are dropped, a wrong type or range becomes the
+-- default (or is clamped). To change a layout, bump its schema and add
+-- `migrations[old] = function(t) ... end` below (t as loaded, old names) or
+-- raise `wipeBelow` (a wiped file is kept as <name>.schema<N>.json).
 local BIND_FIELDS, BINDS_FILE_FIELDS
 do
     local SETTINGS_FIELDS = {
@@ -512,32 +389,10 @@ end
 
 -- The release (akacross.updater): the offer-only update flow every mod shares,
 -- its state in config/keybinds/update.json. The UI half is akacross.update_ui.
--- The in-game changelog (META-4), newest first: /keybinds version and the
--- "updated to" notice read it. Player-facing lines only.
-local CHANGELOG = {
-    ["0.2.4"] = {
-        "Hides under open.mp's in-game server browser (F9) again with open.mp launcher 1.7, whose updated client it did not recognise.",
-    },
-    ["0.2.3"] = {
-        "Hidden while open.mp's in-game server browser (F9) is open, so nothing draws over it; it comes back when the browser closes.",
-        "Binds do not fire while the server browser is open (typing in its search box), as with the scoreboard.",
-    },
-    ["0.2.2"] = {
-        "A missing or damaged file is repaired from this version's own copy, never a newer one.",
-        "Your menu key carries over to its new name, Menu.",
-        "Settings save themselves two seconds after you stop changing them, and when the game closes.",
-        "Updates are offered, never installed on their own: Interface tab > Updates shows what an update would download, and /keybinds update installs it. Checking at startup is off by default.",
-        "Menus and on-screen panels redraw only when something changes or you use them, which leaves more frames for the game; /perf shows what every akacross mod costs per frame.",
-        "A key you have just bound no longer fires on the same press that bound it.",
-        "Closing the game no longer releases graphics objects into a device that is shutting down (a crash on exit).",
-        "/keybinds version shows this list.",
-    },
-}
 
 local release = updaterM.release{
-    changeLog = CHANGELOG,
     label = 'Keybinds', mod = MOD_ID, repo = REPO_URL, version = scriptVersion,
-    scriptPath = thisScriptRef.path, command = '/keybinds', changeLog = changeLog, log = log,
+    scriptPath = thisScriptRef.path, command = '/keybinds', log = log,
     say = formattedAddChatMessage,
     toast = function(text, kind) notification.Notification(scriptName:upperFirst(), text, kind or 'info', 8.0) end,
     reload = function() thisScriptRef:reload() end,
@@ -555,9 +410,8 @@ cfg = configM.open(scriptName)
     :register('interface', Interface, {
         clear = hotkeysM.clearSaved,
         schema = {version = INTERFACE_SCHEMA, wipeBelow = 1, inFile = 'schema',
-                  -- 1 -> 2: MenuKey is Menu, the name every mod's menu bind has.
-                  -- A renamed key never loads, so the saved chord is read from
-                  -- the raw text, INTO the held object.
+                  -- 1 -> 2: MenuKey is Menu; a renamed key never loads, so the saved
+                  -- chord is read from the raw text into the held object
                   migrations = {[1] = function(t, raw)
                       t.MenuKey = nil
                       local old = hotkeysM.chordFromRaw(raw, 'MenuKey')
@@ -655,12 +509,9 @@ end
 -- ---------------------------------------------------------------------------
 -- Placeholders
 -- ---------------------------------------------------------------------------
---[[
-    One resolver per {name}. A resolver gets the per-activation context and
-    returns a string, or nil to hold the bind. The context memoizes, so
-    {closestPlayerId} and {closestPlayerName} in one bind name the SAME player
-    even if someone steps closer between the two lookups.
-]]
+-- One resolver per {name}: gets the activation's context and returns a string,
+-- or nil to hold the bind. The context memoizes, so {closestPlayerId} and
+-- {closestPlayerName} name the same player.
 local firstName = linesM.firstName
 
 local function closest(ctx)
@@ -810,9 +661,7 @@ end
     opts.force   skip the conditions (the editor's Run now)
     opts.preview return the expanded segments instead of performing them
 
-    One run per bind at a time: a chord held through a multi-line action must
-    not start a second copy under the first. A toggle flips only when the bind
-    actually runs, so a held bind does not silently desync its on/off state.
+    One run per bind at a time; a toggle flips only when the bind actually runs.
 ]]
 local function runBind(bind, opts)
     opts = opts or {}
@@ -876,16 +725,10 @@ menuSet = hotkeysM.set{binds = {Menu = Interface.Menu}, rows = MENU_KEY_ROWS, me
 -- the console (bind.allow, checked in runBind).
 local userSet, userActions
 
---[[
-    The chord is copied INTO the bridge only when the bridge is made. After
-    that the editor owns it: akacross.keybinds finishes a keyboard rebind in
-    onWindowMessage, between frames, by giving rb fresh Keys/Types, and
-    syncRuntimeBind copies them back to the bind. Re-copying bind.keys here on
-    every call - as the first 0.2.0 did - ran at the top of the next frame,
-    before that sync, and put the old chord straight back: no keyboard rebind
-    ever stuck. A bind whose chord is replaced wholesale is a new table (restore,
-    import, conform), so it gets a new bridge.
-]]
+-- The chord is copied into the bridge only when it is made; after that the
+-- editor owns it (akacross.keybinds finishes a rebind in onWindowMessage and
+-- syncRuntimeBind copies it back), and re-copying here would undo every rebind.
+-- A bind whose chord is replaced wholesale is a new table, so a new bridge.
 local function runtimeBindFor(bind)
     local rb = runtimeBinds[bind]
     if not rb then
@@ -922,9 +765,8 @@ local function userBindsAllowed() return Keybinds.Settings.enabled and not menu[
 -- ---------------------------------------------------------------------------
 -- Fonts and scale
 -- ---------------------------------------------------------------------------
--- The UI half every mod shares: fonts (the menu face with icons), the
--- OnInitialize sequence, the scale commit, the registry with the shared title
--- bar, the frame and its cursor/layer wiring. keybinds adds its window below.
+-- akacross.app: fonts (the menu face with icons), OnInitialize, the scale
+-- commit, the registry with the shared title bar, the frame wiring.
 local app = appM.new{
     imgui = imgui, scale = scaleM, style = styleM, window = windowM, cursor = cursorM,
     notification = notification, fontAtlas = fontAtlasM, icons = uiM, imguiF = imguiF,
@@ -1517,8 +1359,7 @@ function onWindowMessage(msg, wparam, lparam)
         return
     end
     if menuSet:message(msg, wparam) then
-        -- Persist the chord now rather than on the next frame: the window
-        -- may not draw again (closed, alt-tabbed) before it is needed.
+        -- persist the chord now: the window may not draw again before it's needed
         local rb = editorBinds.active
         if rb and rb.source then syncRuntimeBind(rb.source, rb) end
         return
@@ -1552,11 +1393,7 @@ local function onCommand(params)
     params = (params or ''):match('^%s*(.-)%s*$')
     local logArgs = params:match('^%s*[Ll][Oo][Gg]%f[%A]%s*(.-)%s*$')
     if logArgs then log.reply(logArgs, '/keybinds log') return end
-    if release:command(params) then return end
-    if params:lower() == 'version' then
-        formattedAddChatMessage(('Version %s. %s'):format(scriptVersion, changeLog[scriptVersion] and changeLog[scriptVersion][1] or ''))
-        return
-    end
+    if release:command(params) then return end   -- update, version (lib/keybinds/changelog.json)
     menu[0] = not menu[0]
     if not menu[0] then closeEditor() end
 end

@@ -1,0 +1,143 @@
+{
+    "entries": [
+        {
+            "version": "0.2.5",
+            "changes": [
+                "The akacross libraries it shares with the other akacross mods now update on their own, as Shared runtime in Interface > Updates: a fix to them no longer waits for a new version of this mod."
+            ]
+        },
+        {
+            "version": "0.2.4",
+            "changes": [
+                "Hides under open.mp's in-game server browser (F9) again with open.mp launcher 1.7, whose updated client it did not recognise."
+            ]
+        },
+        {
+            "version": "0.2.3",
+            "changes": [
+                "Hidden while open.mp's in-game server browser (F9) is open, so nothing draws over it; it comes back when the browser closes.",
+                "Binds do not fire while the server browser is open (typing in its search box), as with the scoreboard."
+            ]
+        },
+        {
+            "version": "0.2.2",
+            "changes": [
+                "A missing or damaged file is repaired from this version's own copy, never a newer one.",
+                "Your menu key carries over to its new name, Menu.",
+                "Settings save themselves two seconds after you stop changing them, and when the game closes.",
+                "Updates are offered, never installed on their own: Interface tab > Updates shows what an update would download, and /keybinds update installs it. Checking at startup is off by default.",
+                "Menus and on-screen panels redraw only when something changes or you use them, which leaves more frames for the game; /perf shows what every akacross mod costs per frame.",
+                "A key you have just bound no longer fires on the same press that bound it.",
+                "Closing the game no longer releases graphics objects into a device that is shutting down (a crash on exit).",
+                "/keybinds version shows this list."
+            ]
+        },
+        {
+            "version": "0.2.1",
+            "changes": [
+                "Changed: Nothing updates without you. The startup check only offers a newer version (Install now / Not now in the editor, or /keybinds update), and can be switched off on the Interface tab.",
+                "Changed: Repairing a missing file restores this release's copy (pinned to its tag), never a newer one from the main branch.",
+                "Fixed: Keyboard rebinds on the Hotkey tab were lost on the next frame.",
+                "Fixed: The update check no longer leaves update.txt files in the config folder."
+            ]
+        },
+        {
+            "version": "0.2.0",
+            "changes": [
+                "Security: Binds can no longer run Lua. A keybinds file is plain data - send to server, chat input, reconnect or reload scripts - and every field is validated on load, so a shared config cannot execute code.",
+                "Changed: Binds live in config/keybinds/binds.json with a new layout. The 0.1.x keybinds.json is not read; set binds up again or use /crossbinds.",
+                "Added: Config schema. Every field of binds.json and interface.json is declared with its type, default and limits, and each file records its layout version so later releases can upgrade it step by step or reset it, keeping the old file as <name>.schema<N>.json.",
+                "Added: Placeholders in lines - closest/targeted player id, name and injured state, your id, name and badge, zone, vehicle, health, armour, time, {random(a|b)}, {toggle(on|off)} and {newline:ms}. A bind whose placeholder cannot be resolved is held instead of sending a half-filled line.",
+                "Added: Line actions with a wait after each line, a placeholder palette, Preview and Run now.",
+                "Added: LEO badge and driver-seat conditions, and an option to hold chat binds while muted.",
+                "Added: Game Controls tab (the game's own key bindings), Interface tab (UI scale, behaviour, menu hotkey).",
+                "Added: Duplicate, reorder and chord-conflict warnings in the editor.",
+                "Added: /keybinds update and /keybinds log.",
+                "Improved: Runs on the shared akacross runtime: self-repairing install, window registry, cursor manager, logger, scalable fonts, notifications and the updater.",
+                "Added: Per-bind enable control and vehicle-specific requirements.",
+                "Fixed: Stop ImGui rendering before script termination and flush pending config changes."
+            ]
+        },
+        {
+            "version": "0.1.10",
+            "changes": [
+                "Added: Keybinds Editor Redesign. (Thanks to P-Greggy)"
+            ]
+        },
+        {
+            "version": "0.1.09",
+            "changes": [
+                "Fixed: When the script was reloaded or user reconnected, the keybinds were not being loaded correctly.",
+                "Improved: Simplified the defaults keybinds, faction binds are removed. (/crossbinds can import my own personal binds.)"
+            ]
+        },
+        {
+            "version": "0.1.08",
+            "changes": [
+                "Added: Update Features.",
+                "Improved: Refactored the condition check to avoid using an `else` block by using `goto` for a `continue`-like approach.",
+                "Improved: Simplified the toggle state handling by directly toggling the state and setting it to `nil` if `bind.toggle` is not true.",
+                "Improved: Removed unnecessary check for `#keybinds == 0` and always displayed the 'Add Keybind' button."
+            ]
+        },
+        {
+            "version": "0.1.07",
+            "changes": [
+                "Improved: Simplified the toggle state initialization using the `or` operator.",
+                "Improved: Reduced the code to a single `executeAction` call by determining the state before the call.",
+                "Improved: Organized and labeled variable declarations for better readability.",
+                "Improved: Added functionality to display wait time input next to action type and remove line buttons, starting from the first line."
+            ]
+        },
+        {
+            "version": "0.1.06",
+            "changes": [
+                "Improved: Enhanced the ensureDefaults function to detect and remove blank tables.",
+                "Fixed: The editor now closes properly when changing keybinds if the keybind is not set.",
+                "Fixed: Added a nil check when opening the /keybinds menu to prevent system crashes.",
+                "Fixed: Resolved an issue where backspacing in the key textbox field would erase the entire input field.",
+                "Improved: The key input field now defaults to 0 if the input is erased, preventing the field from disappearing.",
+                "Improved: Added functionality to display wait time input next to action type and remove line buttons, starting from the second line.",
+                "Improved: The executeAction function now handles actions within a single Lua thread for better efficiency.",
+                "Improved: The keybinds condition now passes if both 'onFoot' and 'car' requirements are false."
+            ]
+        },
+        {
+            "version": "0.1.05",
+            "changes": [
+                "Fixed: Issue with keybinds not triggering in certain game states.",
+                "Added: Basic error logging for debugging purposes.",
+                "Improved: Code structure and readability."
+            ]
+        },
+        {
+            "version": "0.1.04",
+            "changes": [
+                "Added: Support for multiple key combinations.",
+                "Improved: Performance optimizations for keybind checking."
+            ]
+        },
+        {
+            "version": "0.1.03",
+            "changes": [
+                "Added: Basic UI for keybind configuration.",
+                "Fixed: Script crashing when loading invalid keybind configurations.",
+                "Improved: Error handling for file operations."
+            ]
+        },
+        {
+            "version": "0.1.02",
+            "changes": [
+                "Added: Ability to save and load keybind configurations.",
+                "Fixed: Issues with key detection in certain game scenarios.",
+                "Improved: Code comments for better maintainability."
+            ]
+        },
+        {
+            "version": "0.1.01",
+            "changes": [
+                "Initial Release."
+            ]
+        }
+    ]
+}
