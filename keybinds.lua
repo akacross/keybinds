@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.5")
+script_version("0.2.6")
 script_authors("akacross")
 script_url("https://gitlab.com/akacross/keybinds")
 
@@ -1358,7 +1358,7 @@ function onWindowMessage(msg, wparam, lparam)
         consumeWindowMessage(true, false)
         return
     end
-    if menuSet:message(msg, wparam) then
+    if menuSet:message(msg, wparam, lparam) then
         -- persist the chord now: the window may not draw again before it's needed
         local rb = editorBinds.active
         if rb and rb.source then syncRuntimeBind(rb.source, rb) end
