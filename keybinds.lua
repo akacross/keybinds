@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.6")
+script_version("0.2.7")
 script_authors("akacross")
 script_url("https://gitlab.com/akacross/keybinds")
 
@@ -918,7 +918,7 @@ end
 -- Editor: bind list
 -- ---------------------------------------------------------------------------
 local function renderBindList(height)
-    imgui.BeginChild('##kbList', imgui.ImVec2(scaleM.f(230), height), true)
+    imgui.BeginChild('##kbList', imgui.ImVec2(scaleM.f(230), height), imgui.ChildFlags.Borders)
     styleM.section('Binds')
     imgui.PushItemWidth(-1)
     imgui.InputText('##kbFilter', filterBuffer, sizeof(filterBuffer))
@@ -932,7 +932,7 @@ local function renderBindList(height)
             or u8(describeLines(bind)):lower():find(filter, 1, true)
         if matches then
             shown = shown + 1
-            imgui.PushIDInt(index)
+            imgui.PushID(index)
             if imgui.Selectable(u8(bind.name) .. '##kbBind', selected == index) then selectBind(index) end
             imgui.TextDisabled('%s', ('%s  |  %s'):format(
                 bind.enabled and 'On' or 'Off', keybindsM.bindLabel({Keys = bind.keys})))
@@ -986,7 +986,7 @@ end
 local function renderLines(bind)
     local removeAt, moveFrom, moveBy
     for j, l in ipairs(bind.lines) do
-        imgui.PushIDInt(j)
+        imgui.PushID(j)
         imgui.PushItemWidth(scaleM.f(130))
         if imgui.BeginCombo('##action', ACTION_LABEL[l.action]) then
             for _, action in ipairs(ACTIONS) do
@@ -1136,7 +1136,7 @@ local function renderHotkey(bind)
 end
 
 local function renderBindDetail(height)
-    imgui.BeginChild('##kbDetail', imgui.ImVec2(0, height), true)
+    imgui.BeginChild('##kbDetail', imgui.ImVec2(0, height), imgui.ChildFlags.Borders)
     local bind = Keybinds.Binds[selected]
     if not bind then
         styleM.section('No bind selected')
@@ -1145,7 +1145,7 @@ local function renderBindDetail(height)
         return
     end
 
-    imgui.PushIDInt(selected)
+    imgui.PushID(selected)
     styleM.labelled('Name')
     local b = bufferFor('name:' .. tostring(bind), 128, u8(bind.name))
     if imgui.InputText('##name', b.buf, b.size) then
@@ -1301,7 +1301,7 @@ windows:add(('Keybinds v%s'):format(scriptVersion), {
             imgui.SameLine()
             renderBindDetail(body.y)
         else
-            if imgui.BeginChild('##kbTabBody', body, false) then
+            if imgui.BeginChild('##kbTabBody', body) then
                 if mainTab == 2 then controlsUI.render() else renderInterface() end
             end
             imgui.EndChild()
