@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.7")
+script_version("0.2.8")
 script_authors("akacross")
-script_url("https://gitlab.com/akacross/keybinds")
+script_url("https://github.com/akacross/keybinds")
 
 -- Profiler first (akacross.perf): it has to see every wait() and event handler
 -- this script registers. Inert until /perf turns it on for every mod at once.
@@ -24,7 +24,7 @@ local scriptName    = thisScriptRef.name
 local scriptVersion = thisScriptRef.version
 local shortName     = "kb"
 local MOD_ID        = 'keybinds'                             -- lib/<id>/, config/<id>/, the manifest's mod
-local REPO_URL      = 'https://gitlab.com/akacross/keybinds'
+local REPO_URL      = 'https://updates.akacross.com/akacross/keybinds'
 local RELEASE_REF   = 'v' .. scriptVersion                   -- this release's tag
 
 -- Exit gate: the OnFrame draw stops before D3D teardown (docs/CRASH_ANALYSIS.md).
