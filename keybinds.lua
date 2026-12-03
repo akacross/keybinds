@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.8")
+script_version("0.2.9")
 script_authors("akacross")
 script_url("https://github.com/akacross/keybinds")
 
@@ -204,6 +204,11 @@ setChatTag(scriptName:upperFirst())
 
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
+-- The bind list converts every name every frame while the menu is open.
+local u8m do
+    local ok, memo = pcall(require, 'akacross.u8memo')
+    u8m = ok and type(memo) == 'table' and memo.wrap(u8) or u8
+end
 
 local new, str, sizeof = imgui.new, ffi.string, ffi.sizeof
 local workingDir = getWorkingDirectory()
@@ -917,6 +922,7 @@ end
 -- ---------------------------------------------------------------------------
 -- Editor: bind list
 -- ---------------------------------------------------------------------------
+local labelScratch = {Keys = nil}   -- bindLabel's argument, refilled per bind
 local function renderBindList(height)
     imgui.BeginChild('##kbList', imgui.ImVec2(scaleM.f(230), height), imgui.ChildFlags.Borders)
     styleM.section('Binds')
@@ -928,14 +934,16 @@ local function renderBindList(height)
 
     local shown = 0
     for index, bind in ipairs(Keybinds.Binds) do
-        local matches = filter == '' or u8(bind.name):lower():find(filter, 1, true)
-            or u8(describeLines(bind)):lower():find(filter, 1, true)
+        local matches = filter == '' or u8m(bind.name):lower():find(filter, 1, true)
+            or u8m(describeLines(bind)):lower():find(filter, 1, true)
         if matches then
             shown = shown + 1
             imgui.PushID(index)
-            if imgui.Selectable(u8(bind.name) .. '##kbBind', selected == index) then selectBind(index) end
+            if imgui.Selectable(u8m(bind.name) .. '##kbBind', selected == index) then selectBind(index) end
+            labelScratch.Keys = bind.keys
             imgui.TextDisabled('%s', ('%s  |  %s'):format(
-                bind.enabled and 'On' or 'Off', keybindsM.bindLabel({Keys = bind.keys})))
+                bind.enabled and 'On' or 'Off', keybindsM.bindLabel(labelScratch)))
+            labelScratch.Keys = nil
             imgui.PopID()
         end
     end
