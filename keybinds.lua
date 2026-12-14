@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.9")
+script_version("0.2.10")
 script_authors("akacross")
 script_url("https://github.com/akacross/keybinds")
 
@@ -844,7 +844,7 @@ end
 -- Editor state
 -- ---------------------------------------------------------------------------
 local selected = 1
-local mainTabs = {'Binds', 'Game Controls', 'Interface'}
+local mainTabs = {'Binds', 'Game Controls', 'Interface', 'Updates'}
 local mainTab = 1
 local bindTabs = {'Actions', 'Conditions', 'Hotkey'}
 local bindTab = 1
@@ -1227,8 +1227,6 @@ local function renderInterface()
         styleM.badge(('muted %ds'):format(math.ceil(rpM.muteRemaining())))
     end
 
-    updateUiM.section(release)
-
     menuSet:render()
 end
 
@@ -1310,7 +1308,9 @@ windows:add(('Keybinds v%s'):format(scriptVersion), {
             renderBindDetail(body.y)
         else
             if imgui.BeginChild('##kbTabBody', body) then
-                if mainTab == 2 then controlsUI.render() else renderInterface() end
+                if mainTab == 2 then controlsUI.render()
+                elseif mainTab == 4 then updateUiM.tab(release)
+                else renderInterface() end
             end
             imgui.EndChild()
         end
