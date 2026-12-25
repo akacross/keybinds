@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 script_name("keybinds")
 script_description("User-defined chat keybinds with live placeholders, plus the game's own controls.")
-script_version("0.2.10")
+script_version("0.2.11")
 script_authors("akacross")
 script_url("https://github.com/akacross/keybinds")
 
